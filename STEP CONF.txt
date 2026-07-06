@@ -1,0 +1,19 @@
+############ ÉTAPES DE CONFIGURATION ############
+
+0. Conception et mise en forme du réseau.
+1. **Paramètres de base sur tous les équipements + SSH + ACL standard pour SSH.
+2. **Attribution des VLAN ainsi que la configuration de tous les ports d’accès et des ports trunk
+ sur les commutateurs 12 et 13.
+2.1.*** Configuration de STP PortFast et BPDU Guard sur tous les ports d’accès.
+3. ***EtherChannel.
+4. ***Plan d’adressage IP et sous-réseautage.
+5. ***Configuration de HSRP et du routage Inter-VLAN sur les commutateurs de couche 3, ainsi que des adresses IP DHCP Helper.
+6. *********Attribution d’adresses IP statiques aux équipements de la DMZ et de la ferme de serveurs.
+7. *******Configuration du serveur DHCP.
+8. ******Configuration d’OSPF sur le pare-feu, les routeurs et les commutateurs.
+9. *************Configuration des zones de sécurité et des niveaux de sécurité 
+des interfaces du pare-feu.
+10. *******Configuration de la politique d’inspection du pare-feu.
+11. Configuration du réseau sans fil (Wi-Fi).
+12. Configuration du VPN IPSec sur les pare-feu.
+13. Vérification et tests des configurations.

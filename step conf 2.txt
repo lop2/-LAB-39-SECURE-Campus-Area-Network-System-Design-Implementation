@@ -1,0 +1,465 @@
+1. Paramètres de base sur tous les équipements + SSH + ACL standard pour SSH.(pour tous le sw)
+
+enable
+configure terminal
+
+hostname GOOGLE-SW
+
+line console 0
+ password cisco
+ login
+ exec-timeout 3 0
+ exit
+
+enable password cisco
+
+banner motd # Accès autorisé uniquement aux utilisateurs habilités ! #
+
+no ip domain-lookup
+
+service password-encryption
+
+! Configuration SSH
+username cisco password cisco
+
+ip domain-name cisco.com
+
+crypto key generate rsa 
+
+ip ssh version 2
+
+! ACL autorisant le réseau 192.168.0.0/24
+access-list 2 permit 192.168.0.0 0.0.0.255
+access-list 2 deny any 
+
+line vty 0 15
+ login local
+ transport input ssh
+ access-class 2 in
+ exit
+
+do write memory
+***************************************************
+*********************************************************
+**************************************************
+2. Attribution des VLAN ainsi que la configuration de tous 
+les ports d’accès et des ports trunk
+ sur les commutateurs 12 et 13.
+---a. for sw l3----
+configure terminal
+
+vlan 10
+ name Management
+
+vlan 20
+ name LAN
+
+vlan 50
+ name WLAN
+
+exit
+
+interface range gigabitEthernet 1/0/2 - 6
+ switchport mode trunk
+ exit
+
+interface gigabitEthernet 1/0/10
+ switchport mode access
+ switchport access vlan 50
+ exit
++++++++++++++++++++++++++++++
++++++++++++++++++++++++++++++++++..
+--b. for sw l2-
+configure terminal
+
+vlan 10
+ name Management
+
+vlan 20
+ name LAN
+
+vlan 50
+ name WLAN
+
+exit
+
+interface range fastEthernet 0/1-2
+ switchport mode trunk
+ exit
+
+interface range fastEthernet 0/3-20
+ switchport mode access
+ switchport access vlan 20
+ exit
+
+interface range fastEthernet 0/21-24
+ switchport mode access
+ switchport access vlan 50
+ exit
+
+interface range gigabitEthernet 0/1-2
+ switchport mode access
+ switchport access vlan 199
+ shutdown
+ exit
+
+do write memory
+for IT SW
+
+interface range gigabitEthernet 0/1-2
+ switchport mode access
+ switchport access vlan 10
+ no shutdown
+ exit
++++++++++++++++++++++++++++++
+++++++++++++++++++++++++++++++
+--C. FOR THE BRANCH-
+configure terminal
+
+vlan 60
+ name BLAN
+
+vlan 90
+ name BWLAN
+
+vlan 199
+ name BLACKHOLE
+
+exit
+
+interface range fastEthernet 0/1-2
+ switchport mode trunk
+ exit
+
+interface range fastEthernet 0/3-20
+ switchport mode access
+ switchport access vlan 60
+ exit
+
+interface range fastEthernet 0/21-24
+ switchport mode access
+ switchport access vlan 90
+ exit
+
+interface range gigabitEthernet 0/1-2
+ switchport mode access
+ switchport access vlan 199
+ shutdown
+ exit
+
+do write memory
+++++++++++++++++++++++++++++++++++++
++++++++++++++++++++++++++++++++++++
+-----for sw swl3 br.....
+configure terminal
+
+vlan 60
+ name BLAN
+
+vlan 90
+ name BWLAN
+
+vlan 199
+ name BLACKHOLE
+
+exit
+interface range gigabitEthernet 1/0/2 - 6
+ switchport mode trunk
+ exit
+
+do wr
+************************************************************
+************************************************************
+2.1. Configuration de STP PortFast et BPDU Guard sur tous les ports d’accès.
+
+dmz sw
+eenable
+configure terminal
+
+interface range fastEthernet 0/2-24
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+
+end
+write memory
+
+-----------for all the sw---------
+conf t
+interface range fastEthernet 0/3-24
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+
+end
+write memory
+
+****************************************
+**********************************************
+*****************************************************
+3. EtherChannel.
+
+
+enable
+configure terminal
+
+interface range gigabitEthernet 1/0/21-23
+ switchport mode trunk
+ channel-group 1 mode active
+ no shutdown
+ exit
+
+interface port-channel 1
+ switchport mode trunk
+ no shutdown
+ exit
+
+do write memory
+-------------------------------------------------
+for branch
+
+configure terminal
+
+interface range gigabitEthernet 1/0/21-22
+ switchport mode trunk
+ channel-group 2 mode active
+ no shutdown
+ exit
+
+interface port-channel 2
+ switchport mode trunk
+ no shutdown
+ exit
+
+do write memory
+****************************************
+********************************************
+**************************************************
+4.Plan d’adressage IP et sous-réseautage.
+
+ip routing
+interface gigabitEthernet 1/0/1
+no switchport 
+ip address 10.20.20.45 255.255.255.252
+no shutdown 
+do wr
+---------------------------
+conf firewall
+
+conf t
+interface gigabitEthernet 1/1
+no shutdown 
+nameif INSIDE1
+SECurity-level 100
+IP ADDress 10.20.20.46 255.255.255.252
+EXIT
+interface gigabitEthernet 1/3
+no shutdown 
+nameif OUTSIDE
+SECurity-level 0
+IP ADDress 205.200.100.2 255.255.255.252
+EXIT
+interface gigabitEthernet 1/2
+no shutdown 
+nameif INSIDE2
+SECurity-level 100
+IP ADDress 10.20.20.42 255.255.255.252
+EXIT
+***************************************
+****************************************************
+*************************************************************
+5. Configuration de HSRP et du routage Inter-VLAN sur les
+commutateurs de couche 3, ainsi que des
+ adresses IP DHCP Helper.
+
+-------
+
+interface vlan 60
+ip address 172.17.0.2 255.255.0.0
+ip helper-address 10.20.20.5
+ip helper-address 10.20.20.6
+standby 60 ip 172.17.0.1
+exit
+
+interface vlan 90
+ip address 10.11.0.2 255.255.0.0
+ip helper-address 10.20.20.5
+ip helper-address 10.20.20.6
+standby 90 ip 10.11.0.1
+exit
+
+interface vlan 50
+ip address 10.10.0.2 255.255.0.0
+ip helper-address 10.20.20.5
+ip helper-address 10.20.20.6
+standby 50 ip 10.10.0.1
+do wr
+***********************************
+********************************************
+************************************************
+5.Configuration d’OSPF sur le pare-feu, les routeurs et les commutateurs.
+
+router ospf 15
+ router-id 6.6.6.6
+ log-adjacency-changes
+ network 205.200.100.0 255.255.255.252 area 0
+ network 10.20.20.40 255.255.255.252 area 0
+ network 10.20.20.44 255.255.255.252 area 0
+
+for the firewall
+*********************
+***************************
+************************************
+10. Configuration de la politique d’inspection du pare-feu.
+--config fire asa
+
+route outside 0.0.0.0 0.0.0.0 105.100.50.1 for firewall 1
+route outside 0.0.0.0 0.0.0.0 205.200.100.1 for firewal 2
+
+
+
+object network INSEDE2A-OUTSIDE
+ subnet 172.16.0.0 255.255.0.0
+ nat (INSIDE2,OUTSIDE) dynamic interface
+object network INSIDE-OUTSIDE
+ subnet 192.168.10.0 255.255.255.0
+ nat (INSIDE1,OUTSIDE) dynamic interface
+object network INSIDE2-OUTSIDE
+ subnet 172.16.0.0 255.255.0.0
+ nat (INSIDE1,OUTSIDE) dynamic interface
+object network INSIDE3-OUTSIDE
+ subnet 10.10.0.0 255.255.0.0
+ nat (INSIDE1,OUTSIDE) dynamic interface
+object network INSIDE3a-OUTSIDE
+ subnet 10.10.0.0 255.255.0.0
+ nat (INSIDE2,OUTSIDE) dynamic interface
+object network INSIDEA-OUTSIDE
+ subnet 192.168.10.0 255.255.255.0
+ nat (INSIDE2,OUTSIDE) dynamic interface
+!
+
+------------
+object network INSEDE1-OUTSIDE
+ subnet 10.11.0.0 255.255.0.0
+ nat (INSIDE1,OUTSIDE) dynamic interface
+object network INSIDE1a-OUTSIDE
+ subnet 10.11.0.0 255.255.0.0
+ nat (INSIDE2,OUTSIDE) dynamic interface
+
+
+object network INSIDE2-OUTSIDE
+ subnet 172.17.0.0 255.255.0.0
+ nat (INSIDE1,OUTSIDE) dynamic interface
+object network INSIDE2a-OUTSIDE
+ subnet 172.17.0.0 255.255.0.0
+ nat (INSIDE2,OUTSIDE) dynamic interface
+-------------------------
+access-list RES-ACCESS extended permit icmp any any
+
+access-list RES-ACCESS extended permit udp any any eq 67
+access-list RES-ACCESS extended permit udp any any eq 68
+
+access-list RES-ACCESS extended permit udp any any eq 53
+access-list RES-ACCESS extended permit TCP any any eq 53
+
+
+access-list RES-ACCESS extended permit tcp any any eq 80
+
+access-list RES-ACCESS extended permit tcp any any eq 25
+
+
+access-list RES-ACCESS extended permit tcp any any eq 20
+access-list RES-ACCESS extended permit tcp any any eq 21
+
+
+access-group RES-ACCESS IN interface OUTSIDE 
+
+
+********************
+*****************************
+**********************************
+11. Configuration du réseau sans fil (Wi-Fi).
+
+id wlc :Admin
+password :Admin12345
+
+wi-fi id :employed^
+password: cisco123 
+
+permite for capwap udp and tcp
+
+access-list RES-ACCESS extended permit udp any any eq 5246
+access-list RES-ACCESS extended permit udp any any eq 5247
+
+access-list RES-ACCESS extended permit udp any any eq 12222
+access-list RES-ACCESS extended permit udp any any eq 12223
+
+access-group RES-ACCESS IN interface OUTSIDE 
+
+write mem
+************************
+*************************************
+***********************************************
+12. Configuration du VPN IPSec sur les pare-feu.
+
+crypto ikev1 policy 10
+
+hash sha
+
+authentication pre-share
+
+group 2
+
+lifetime 86400
+
+encryption 3des
+
+exit
+
+tunnel-group 105.100.50.2 type IPsec-121 
+tunnel-group 105.100.50.2 IPsec-attributes
+ikev1 pre-shared-key cisco
+
+crypto ipsec ikev1 transform-set TSET esp-3des esp-sha-hmac
+
+access-list VPN-ACL permit ip 172.17.0.0 255.255.0.0 192.168.10.0 255.255.255.0 
+access-list VPN-ACL permit ip 10.11.0.0  255.255.0.0 192.168.10.0 255.255.255.0 
+
+access-list VPN-ACL permit ip 172.17.0.0 255.255.0.0 172.16.10.0 255.255.0.0 
+access-list VPN-ACL permit ip 10.11.0.0  255.255.0.0 172.16.10.0 255.255.0.0 
+
+access-list VPN-ACL permit ip 172.17.0.0 255.255.0.0 10.10.0.0 255.255.0.0 
+access-list VPN-ACL permit ip 10.11.0.0  255.255.0.0 10.10.0.0  255.255.0.0 
+
+
+access-list VPN-ACL permit ip 172.17.0.0 255.255.0.0 10.20.20.0 255.255.255.224 
+access-list VPN-ACL permit ip 10.11.0.0  255.255.0.0 10.20.20.0 255.255.255.224  
+
+
+
+
+crypto map CMAP 10 set peer 105.100.50.2
+
+
+crypto map CMAP 10 set ikev1 transform-set TSET
+
+crypto map CMAP 10 match address VPN-ACL
+
+crypto map cmap interface OUTSIDE
+
+crypto ikev1 enable OUTSIDE
+......
+AJOUTE 
+
+
+conf t
+crypto ikev1 policy 10
+ hash sha
+ lifetime 86400
+end
+
+
+
+
+------
+
+SHow CRypto ISakmp SA
+
